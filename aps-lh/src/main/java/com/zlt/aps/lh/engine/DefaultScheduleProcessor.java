@@ -1,11 +1,15 @@
 package com.zlt.aps.lh.engine;
 
+import com.zlt.aps.lh.api.constant.LhScheduleConstant;
 import com.zlt.aps.lh.api.dto.ScheduleContext;
+import com.zlt.aps.lh.api.dto.ScheduleRequestDTO;
 import com.zlt.aps.lh.api.dto.SkuScheduleInfo;
 import com.zlt.aps.lh.api.strategy.IScheduleStrategy;
 import com.zlt.aps.lh.factory.AllStrategyFactory;
+import com.zlt.aps.lh.service.ScheduleExecuteService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -13,7 +17,7 @@ import java.util.List;
 /**
  * 默认硫化排程处理器
  * 
- * <p>实现硫化排程的核心业务逻辑</p>
+ * <p>实现硫化排程的核心业务逻辑，委托给ScheduleExecuteService执行</p>
  *
  * @author zlt
  * @date 2026-03-23
@@ -23,7 +27,21 @@ import java.util.List;
 public class DefaultScheduleProcessor extends AbstractScheduleProcessor {
 
     @Autowired
+    @Lazy
+    private ScheduleExecuteService scheduleExecuteService;
+
+    @Autowired
     private AllStrategyFactory strategyFactory;
+
+    /**
+     * 执行完整排程流程
+     *
+     * @param request 排程请求
+     * @return 排程上下文
+     */
+    public ScheduleContext executeFullSchedule(ScheduleRequestDTO request) {
+        return scheduleExecuteService.executeFullSchedule(request);
+    }
 
     @Override
     protected void doScheduleContinue(ScheduleContext context) {
@@ -36,7 +54,8 @@ public class DefaultScheduleProcessor extends AbstractScheduleProcessor {
         }
         
         // 获取续作排产策略
-        IScheduleStrategy strategy = strategyFactory.getScheduleStrategyByType("01");
+        IScheduleStrategy strategy = strategyFactory.getScheduleStrategyByType(
+                LhScheduleConstant.ScheduleType.CONTINUE);
         if (strategy == null) {
             log.error("未找到续作排产策略");
             return;
@@ -63,7 +82,8 @@ public class DefaultScheduleProcessor extends AbstractScheduleProcessor {
         }
         
         // 获取新增排产策略
-        IScheduleStrategy strategy = strategyFactory.getScheduleStrategyByType("02");
+        IScheduleStrategy strategy = strategyFactory.getScheduleStrategyByType(
+                LhScheduleConstant.ScheduleType.NEW);
         if (strategy == null) {
             log.error("未找到新增排产策略");
             return;

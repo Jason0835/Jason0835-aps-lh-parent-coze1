@@ -108,4 +108,45 @@ public class BatchNoGenerator {
         SimpleDateFormat sdf = new SimpleDateFormat(format);
         return sdf.format(date);
     }
+
+    /**
+     * 生成指定前缀和日期的批次号
+     *
+     * @param prefix 前缀
+     * @param date   日期
+     * @return 批次号
+     */
+    public static synchronized String generateBatchNo(String prefix, Date date) {
+        if (prefix == null || prefix.isEmpty()) {
+            prefix = "LH";
+        }
+        
+        String dateStr = formatDate(date != null ? date : new Date(), DATE_FORMAT);
+        
+        int seq = sequence.getAndIncrement();
+        if (seq > MAX_SEQUENCE) {
+            sequence = new AtomicInteger(1);
+            seq = 1;
+        }
+        
+        return prefix + dateStr + String.format(SEQ_FORMAT, seq);
+    }
+
+    /**
+     * 生成工单号
+     *
+     * @param prefix 前缀
+     * @param date   日期
+     * @param index  序号
+     * @return 工单号
+     */
+    public static String generateOrderNo(String prefix, Date date, int index) {
+        if (prefix == null || prefix.isEmpty()) {
+            prefix = "GD";
+        }
+        
+        String dateStr = formatDate(date != null ? date : new Date(), DATE_FORMAT);
+        
+        return prefix + dateStr + String.format(SEQ_FORMAT, index);
+    }
 }

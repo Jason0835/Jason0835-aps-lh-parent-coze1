@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zlt.aps.lh.mapper.LhUnscheduledResultMapper">
+
+    <delete id="deleteByFactoryAndDate">
+        DELETE FROM T_LH_UNSCHEDULED_RESULT
+        WHERE FACTORY_CODE = #{params.factoryCode}
+          AND SCHEDULE_DATE = #{params.scheduleDate}
+          AND IS_DELETE = 0
+    </delete>
+
+</mapper>
