@@ -86,13 +86,7 @@
             <version>4.4</version>
         </dependency>
 
-        <!-- 若依基础组件 -->
-        <dependency>
-            <groupId>com.ruoyi</groupId>
-            <artifactId>ruoyi-common-core</artifactId>
-            <version>1.0.0</version>
-            <scope>provided</scope>
-        </dependency>
+        <!-- 若依基础组件（已本地化实现，无需外部依赖） -->
 
         <!-- 单元测试 -->
         <dependency>

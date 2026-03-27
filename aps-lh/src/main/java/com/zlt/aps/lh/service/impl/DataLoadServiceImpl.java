@@ -2,9 +2,7 @@ package com.zlt.aps.lh.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.zlt.aps.lh.api.domain.entity.*;
-import com.zlt.aps.lh.api.domain.model.MachineCapacity;
-import com.zlt.aps.lh.api.domain.model.MouldInfo;
-import com.zlt.aps.lh.api.domain.model.PlanTask;
+import com.zlt.aps.lh.api.dto.ScheduleContext;
 import com.zlt.aps.lh.api.dto.ScheduleRequestDTO;
 import com.zlt.aps.lh.mapper.*;
 import com.zlt.aps.lh.service.DataLoadService;
@@ -13,11 +11,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 数据加载服务实现类
@@ -30,262 +27,368 @@ import java.util.stream.Collectors;
 public class DataLoadServiceImpl implements DataLoadService {
 
     @Autowired
-    private LhMonthPlanMapper lhMonthPlanMapper;
+    private FactoryMonthPlanProductionFinalResultMapper monthPlanMapper;
 
     @Autowired
     private LhMachineInfoMapper lhMachineInfoMapper;
 
     @Autowired
-    private LhMachineStatusMapper lhMachineStatusMapper;
+    private MdmSkuMouldRelMapper mdmSkuMouldRelMapper;
 
     @Autowired
-    private LhMachineSkuRelMapper lhMachineSkuRelMapper;
+    private MdmWorkCalendarMapper mdmWorkCalendarMapper;
 
     @Autowired
-    private SkuMouldRelMapper skuMouldRelMapper;
+    private MdmSkuLhCapacityMapper mdmSkuLhCapacityMapper;
 
     @Autowired
-    private LhShiftPlanMapper lhShiftPlanMapper;
+    private LhParamsMapper lhParamsMapper;
 
     @Autowired
-    private ProSkuMapper proSkuMapper;
+    private MdmDevicePlanShutMapper mdmDevicePlanShutMapper;
 
     @Autowired
-    private ProMouldMapper proMouldMapper;
+    private LhCleaningPlanMapper lhCleaningPlanMapper;
+
+    @Autowired
+    private MdmMonthSurplusMapper mdmMonthSurplusMapper;
+
+    @Autowired
+    private LhShiftFinishQtyMapper lhShiftFinishQtyMapper;
+
+    @Autowired
+    private MdmMaterialInfoMapper mdmMaterialInfoMapper;
+
+    @Autowired
+    private MdmLhMachineOnlineInfoMapper mdmLhMachineOnlineInfoMapper;
+
+    @Autowired
+    private LhSpecifyMachineMapper lhSpecifyMachineMapper;
+
+    @Autowired
+    private MdmLhRepairCapsuleMapper mdmLhRepairCapsuleMapper;
+
+    @Autowired
+    private MdmDevMaintenancePlanMapper mdmDevMaintenancePlanMapper;
+
+    /**
+     * 加载排程所需的所有数据
+     *
+     * @param request 排程请求
+     * @return 排程上下文
+     */
+    @Override
+    public ScheduleContext loadScheduleData(ScheduleRequestDTO request) {
+        log.info("开始加载排程数据，批次号：{}，分厂：{}", request.getBatchNo(), request.getFactoryCode());
+        
+        ScheduleContext context = new ScheduleContext();
+        context.setBatchNo(request.getBatchNo());
+        context.setScheduleDate(request.getScheduleDate());
+        context.setFactoryCode(request.getFactoryCode());
+        context.setMonthPlanVersion(request.getMonthPlanVersion());
+        context.setProductionVersion(request.getProductionVersion());
+        
+        // 加载各类数据
+        loadMonthPlan(context, request);
+        loadMachineCapacity(context, request);
+        loadMouldInfo(context, request);
+        loadWorkCalendar(context, request);
+        loadSkuCapacity(context, request);
+        loadParams(context, request);
+        loadDevicePlanShut(context, request);
+        loadCleaningPlan(context, request);
+        loadMonthSurplus(context, request);
+        loadShiftFinishQty(context, request);
+        loadMaterialInfo(context, request);
+        loadMachineOnlineInfo(context, request);
+        loadSpecifyMachine(context, request);
+        loadRepairCapsule(context, request);
+        loadMaintenancePlan(context, request);
+        
+        log.info("排程数据加载完成");
+        return context;
+    }
 
     /**
      * 加载月度生产计划
-     *
-     * @param request 排程请求
-     * @return 月度计划列表
      */
     @Override
-    public List<PlanTask> loadMonthPlan(ScheduleRequestDTO request) {
-        log.info("加载月度生产计划，计划月份：{}, 分厂编号：{}", request.getPlanMonth(), request.getFactoryCode());
-        
-        List<PlanTask> planTasks = new ArrayList<>();
+    public ScheduleContext loadMonthPlan(ScheduleRequestDTO request) {
+        ScheduleContext context = new ScheduleContext();
+        loadMonthPlan(context, request);
+        return context;
+    }
+
+    /**
+     * 加载月度生产计划
+     */
+    private void loadMonthPlan(ScheduleContext context, ScheduleRequestDTO request) {
         try {
-            LambdaQueryWrapper<LhMonthPlan> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.eq(LhMonthPlan::getPlanMonth, request.getPlanMonth())
-                    .eq(LhMonthPlan::getFactoryCode, request.getFactoryCode())
-                    .in(LhMonthPlan::getPlanStatus, "0", "1")
-                    .orderByAsc(LhMonthPlan::getPriority)
-                    .orderByAsc(LhMonthPlan::getDemandDate);
+            LambdaQueryWrapper<FactoryMonthPlanProductionFinalResult> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(FactoryMonthPlanProductionFinalResult::getFactoryCode, request.getFactoryCode());
             
-            List<LhMonthPlan> monthPlanList = lhMonthPlanMapper.selectList(queryWrapper);
-            
-            if (!CollectionUtils.isEmpty(monthPlanList)) {
-                for (LhMonthPlan monthPlan : monthPlanList) {
-                    PlanTask planTask = convertToPlanTask(monthPlan);
-                    planTasks.add(planTask);
-                }
+            if (request.getMonthPlanVersion() != null) {
+                queryWrapper.eq(FactoryMonthPlanProductionFinalResult::getMonthPlanVersion, request.getMonthPlanVersion());
             }
-            log.info("加载月度生产计划完成，共{}条", planTasks.size());
+            
+            List<FactoryMonthPlanProductionFinalResult> monthPlanList = monthPlanMapper.selectList(queryWrapper);
+            context.setMonthPlanList(monthPlanList != null ? monthPlanList : new ArrayList<>());
+            log.info("加载月度生产计划完成，共{}条", context.getMonthPlanList().size());
         } catch (Exception e) {
             log.error("加载月度生产计划失败", e);
+            context.setMonthPlanList(new ArrayList<>());
         }
-        return planTasks;
     }
 
     /**
      * 加载机台产能信息
-     *
-     * @param request 排程请求
-     * @return 机台产能列表
      */
     @Override
-    public List<MachineCapacity> loadMachineCapacity(ScheduleRequestDTO request) {
-        log.info("加载机台产能信息，分厂编号：{}", request.getFactoryCode());
-        
-        List<MachineCapacity> machineCapacities = new ArrayList<>();
+    public void loadMachineCapacity(ScheduleContext context, ScheduleRequestDTO request) {
         try {
-            // 加载机台基本信息
-            LambdaQueryWrapper<LhMachineInfo> machineQuery = new LambdaQueryWrapper<>();
-            machineQuery.eq(LhMachineInfo::getFactoryCode, request.getFactoryCode())
-                    .eq(LhMachineInfo::getMachineStatus, "1");
+            LambdaQueryWrapper<LhMachineInfo> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(LhMachineInfo::getFactoryCode, request.getFactoryCode());
+            queryWrapper.eq(LhMachineInfo::getStatus, "1");
             
-            List<LhMachineInfo> machineInfoList = lhMachineInfoMapper.selectList(machineQuery);
-            
-            // 加载机台SKU关系
-            Map<String, List<LhMachineSkuRel>> machineSkuRelMap = loadMachineSkuRelMap(request.getFactoryCode());
-            
-            // 加载机台状态
-            Map<String, LhMachineStatus> machineStatusMap = loadMachineStatusMap(request.getScheduleDate(), request.getShift());
-            
-            for (LhMachineInfo machineInfo : machineInfoList) {
-                MachineCapacity capacity = convertToMachineCapacity(machineInfo);
-                
-                // 设置首检机台标识
-                List<LhMachineSkuRel> skuRels = machineSkuRelMap.get(machineInfo.getLhMachineCode());
-                if (!CollectionUtils.isEmpty(skuRels)) {
-                    capacity.setIsFirstCheck(skuRels.stream().anyMatch(r -> "1".equals(r.getIsFirstCheck())));
-                }
-                
-                // 设置当前状态
-                LhMachineStatus status = machineStatusMap.get(machineInfo.getLhMachineCode());
-                if (status != null) {
-                    capacity.setCurrentMaterialCode(status.getCurrentMaterialCode());
-                    capacity.setCurrentMouldCode(status.getCurrentMouldCode());
-                    capacity.setCurrentBatchNo(status.getCurrentBatchNo());
-                    capacity.setMachineStatus(status.getMachineStatus());
-                    capacity.setPlanStartTime(status.getPlanStartTime());
-                    capacity.setPlanEndTime(status.getPlanEndTime());
-                }
-                
-                machineCapacities.add(capacity);
-            }
-            log.info("加载机台产能信息完成，共{}条", machineCapacities.size());
+            List<LhMachineInfo> machineInfoList = lhMachineInfoMapper.selectList(queryWrapper);
+            context.setMachineInfoList(machineInfoList != null ? machineInfoList : new ArrayList<>());
+            log.info("加载机台产能信息完成，共{}条", context.getMachineInfoList().size());
         } catch (Exception e) {
             log.error("加载机台产能信息失败", e);
+            context.setMachineInfoList(new ArrayList<>());
         }
-        return machineCapacities;
     }
 
     /**
      * 加载模具信息
-     *
-     * @param request 排程请求
-     * @return 模具信息列表
      */
     @Override
-    public List<MouldInfo> loadMouldInfo(ScheduleRequestDTO request) {
-        log.info("加载模具信息");
-        
-        List<MouldInfo> mouldInfoList = new ArrayList<>();
+    public void loadMouldInfo(ScheduleContext context, ScheduleRequestDTO request) {
         try {
-            // 加载SKU模具关系
-            List<SkuMouldRel> skuMouldRelList = skuMouldRelMapper.selectList(new LambdaQueryWrapper<>());
+            LambdaQueryWrapper<MdmSkuMouldRel> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmSkuMouldRel::getFactoryCode, request.getFactoryCode());
             
-            // 加载模具主数据
-            Map<String, ProMould> mouldMap = loadMouldMap();
-            
-            for (SkuMouldRel rel : skuMouldRelList) {
-                MouldInfo mouldInfo = new MouldInfo();
-                mouldInfo.setMouldCode(rel.getMouldCode());
-                mouldInfo.setMouldName(rel.getMouldName());
-                mouldInfo.setMaterialCode(rel.getMaterialCode());
-                mouldInfo.setIsShared("1".equals(rel.getIsShared()));
-                mouldInfo.setSpecifiedMachineCode(rel.getSpecifiedMachineCode());
-                
-                ProMould mould = mouldMap.get(rel.getMouldCode());
-                if (mould != null) {
-                    mouldInfo.setMouldType(mould.getMouldType());
-                    mouldInfo.setMouldSpec(mould.getMouldSpec());
-                    mouldInfo.setProSize(mould.getProSize());
-                    mouldInfo.setCurrentStatus(mould.getCurrentStatus());
-                    mouldInfo.setCurrentMachineCode(mould.getCurrentMachineCode());
-                    mouldInfo.setTotalUsageCount(mould.getTotalUsageCount());
-                    mouldInfo.setMaxUsageCount(mould.getMaxUsageCount());
-                }
-                
-                mouldInfoList.add(mouldInfo);
-            }
-            log.info("加载模具信息完成，共{}条", mouldInfoList.size());
+            List<MdmSkuMouldRel> skuMouldRelList = mdmSkuMouldRelMapper.selectList(queryWrapper);
+            context.setSkuMouldRelList(skuMouldRelList != null ? skuMouldRelList : new ArrayList<>());
+            log.info("加载SKU模具关系完成，共{}条", context.getSkuMouldRelList().size());
         } catch (Exception e) {
             log.error("加载模具信息失败", e);
+            context.setSkuMouldRelList(new ArrayList<>());
         }
-        return mouldInfoList;
     }
 
     /**
-     * 加载班次计划
-     *
-     * @param request 排程请求
-     * @return 班次计划
+     * 加载工作日历
      */
-    @Override
-    public LhShiftPlan loadShiftPlan(ScheduleRequestDTO request) {
-        log.info("加载班次计划，日期：{}, 班次：{}", request.getScheduleDate(), request.getShift());
-        
+    private void loadWorkCalendar(ScheduleContext context, ScheduleRequestDTO request) {
         try {
-            LambdaQueryWrapper<LhShiftPlan> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.eq(LhShiftPlan::getPlanDate, request.getScheduleDate())
-                    .eq(LhShiftPlan::getFactoryCode, request.getFactoryCode())
-                    .eq(LhShiftPlan::getShift, request.getShift());
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM");
+            String yearMonth = sdf.format(request.getScheduleDate());
             
-            return lhShiftPlanMapper.selectOne(queryWrapper);
+            LambdaQueryWrapper<MdmWorkCalendar> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmWorkCalendar::getFactoryCode, request.getFactoryCode());
+            queryWrapper.likeRight(MdmWorkCalendar::getProductionDate, yearMonth.substring(0, 7));
+            
+            List<MdmWorkCalendar> workCalendarList = mdmWorkCalendarMapper.selectList(queryWrapper);
+            context.setWorkCalendarList(workCalendarList != null ? workCalendarList : new ArrayList<>());
+            log.info("加载工作日历完成，共{}条", context.getWorkCalendarList().size());
         } catch (Exception e) {
-            log.error("加载班次计划失败", e);
-            return null;
+            log.error("加载工作日历失败", e);
+            context.setWorkCalendarList(new ArrayList<>());
         }
     }
 
     /**
-     * 加载SKU主数据
-     *
-     * @return SKU主数据Map
+     * 加载SKU产能
      */
-    @Override
-    public Map<String, ProSku> loadSkuMaster() {
-        log.info("加载SKU主数据");
-        
+    private void loadSkuCapacity(ScheduleContext context, ScheduleRequestDTO request) {
         try {
-            List<ProSku> skuList = proSkuMapper.selectList(new LambdaQueryWrapper<>());
-            return skuList.stream().collect(Collectors.toMap(ProSku::getMaterialCode, s -> s, (k1, k2) -> k1));
+            LambdaQueryWrapper<MdmSkuLhCapacity> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmSkuLhCapacity::getFactoryCode, request.getFactoryCode());
+            
+            List<MdmSkuLhCapacity> skuCapacityList = mdmSkuLhCapacityMapper.selectList(queryWrapper);
+            context.setSkuCapacityList(skuCapacityList != null ? skuCapacityList : new ArrayList<>());
+            log.info("加载SKU产能完成，共{}条", context.getSkuCapacityList().size());
         } catch (Exception e) {
-            log.error("加载SKU主数据失败", e);
-            return Collections.emptyMap();
+            log.error("加载SKU产能失败", e);
+            context.setSkuCapacityList(new ArrayList<>());
         }
     }
 
     /**
-     * 转换为PlanTask
+     * 加载硫化参数
      */
-    private PlanTask convertToPlanTask(LhMonthPlan monthPlan) {
-        PlanTask planTask = new PlanTask();
-        planTask.setMonthPlanId(monthPlan.getId());
-        planTask.setMaterialCode(monthPlan.getMaterialCode());
-        planTask.setMaterialName(monthPlan.getMaterialName());
-        planTask.setSpecModel(monthPlan.getSpecModel());
-        planTask.setPlanQty(monthPlan.getPlanQty());
-        planTask.setScheduledQty(monthPlan.getScheduledQty());
-        planTask.setPendingQty(monthPlan.getUnscheduledQty());
-        planTask.setPriority(monthPlan.getPriority());
-        planTask.setDemandDate(monthPlan.getDemandDate());
-        planTask.setPlanSource(monthPlan.getPlanSource());
-        planTask.setFactoryCode(monthPlan.getFactoryCode());
-        planTask.setPlanMonth(monthPlan.getPlanMonth());
-        return planTask;
+    private void loadParams(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<LhParams> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(LhParams::getFactoryCode, request.getFactoryCode());
+            
+            List<LhParams> paramsList = lhParamsMapper.selectList(queryWrapper);
+            if (!CollectionUtils.isEmpty(paramsList)) {
+                context.setLhParams(paramsList.get(0));
+            }
+            log.info("加载硫化参数完成");
+        } catch (Exception e) {
+            log.error("加载硫化参数失败", e);
+        }
     }
 
     /**
-     * 转换为MachineCapacity
+     * 加载设备计划停机
      */
-    private MachineCapacity convertToMachineCapacity(LhMachineInfo machineInfo) {
-        MachineCapacity capacity = new MachineCapacity();
-        capacity.setLhMachineCode(machineInfo.getLhMachineCode());
-        capacity.setLhMachineName(machineInfo.getLhMachineName());
-        capacity.setMachineType(machineInfo.getMachineType());
-        capacity.setProSize(machineInfo.getProSize());
-        capacity.setMouldQty(machineInfo.getMouldQty());
-        return capacity;
+    private void loadDevicePlanShut(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<MdmDevicePlanShut> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmDevicePlanShut::getFactoryCode, request.getFactoryCode());
+            queryWrapper.eq(MdmDevicePlanShut::getMachineType, "硫化");
+            
+            List<MdmDevicePlanShut> devicePlanShutList = mdmDevicePlanShutMapper.selectList(queryWrapper);
+            context.setDevicePlanShutList(devicePlanShutList != null ? devicePlanShutList : new ArrayList<>());
+            log.info("加载设备计划停机完成，共{}条", context.getDevicePlanShutList().size());
+        } catch (Exception e) {
+            log.error("加载设备计划停机失败", e);
+            context.setDevicePlanShutList(new ArrayList<>());
+        }
     }
 
     /**
-     * 加载机台SKU关系Map
+     * 加载模具清洗计划
      */
-    private Map<String, List<LhMachineSkuRel>> loadMachineSkuRelMap(String factoryCode) {
-        List<LhMachineSkuRel> list = lhMachineSkuRelMapper.selectList(new LambdaQueryWrapper<>());
-        return list.stream().collect(Collectors.groupingBy(LhMachineSkuRel::getLhMachineCode));
+    private void loadCleaningPlan(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<LhCleaningPlan> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(LhCleaningPlan::getPlanStatus, "待清洗");
+            
+            List<LhCleaningPlan> cleaningPlanList = lhCleaningPlanMapper.selectList(queryWrapper);
+            context.setCleaningPlanList(cleaningPlanList != null ? cleaningPlanList : new ArrayList<>());
+            log.info("加载模具清洗计划完成，共{}条", context.getCleaningPlanList().size());
+        } catch (Exception e) {
+            log.error("加载模具清洗计划失败", e);
+            context.setCleaningPlanList(new ArrayList<>());
+        }
     }
 
     /**
-     * 加载机台状态Map
+     * 加载月底计划余量
      */
-    private Map<String, LhMachineStatus> loadMachineStatusMap(java.util.Date scheduleDate, String shift) {
-        LambdaQueryWrapper<LhMachineStatus> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(LhMachineStatus::getStatusDate, scheduleDate)
-                .eq(LhMachineStatus::getShift, shift);
-        
-        List<LhMachineStatus> list = lhMachineStatusMapper.selectList(queryWrapper);
-        return list.stream().collect(Collectors.toMap(LhMachineStatus::getLhMachineCode, s -> s, (k1, k2) -> k1));
+    private void loadMonthSurplus(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<MdmMonthSurplus> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmMonthSurplus::getFactoryCode, request.getFactoryCode());
+            
+            List<MdmMonthSurplus> monthSurplusList = mdmMonthSurplusMapper.selectList(queryWrapper);
+            context.setMonthSurplusList(monthSurplusList != null ? monthSurplusList : new ArrayList<>());
+            log.info("加载月底计划余量完成，共{}条", context.getMonthSurplusList().size());
+        } catch (Exception e) {
+            log.error("加载月底计划余量失败", e);
+            context.setMonthSurplusList(new ArrayList<>());
+        }
     }
 
     /**
-     * 加载模具Map
+     * 加载班次完成量
      */
-    private Map<String, ProMould> loadMouldMap() {
-        List<ProMould> list = proMouldMapper.selectList(new LambdaQueryWrapper<>());
-        return list.stream().collect(Collectors.toMap(ProMould::getMouldCode, m -> m, (k1, k2) -> k1));
+    private void loadShiftFinishQty(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<LhShiftFinishQty> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(LhShiftFinishQty::getScheduleDate, request.getScheduleDate());
+            queryWrapper.eq(LhShiftFinishQty::getIsDelete, 0);
+            
+            List<LhShiftFinishQty> shiftFinishQtyList = lhShiftFinishQtyMapper.selectList(queryWrapper);
+            context.setShiftFinishQtyList(shiftFinishQtyList != null ? shiftFinishQtyList : new ArrayList<>());
+            log.info("加载班次完成量完成，共{}条", context.getShiftFinishQtyList().size());
+        } catch (Exception e) {
+            log.error("加载班次完成量失败", e);
+            context.setShiftFinishQtyList(new ArrayList<>());
+        }
+    }
+
+    /**
+     * 加载物料信息
+     */
+    private void loadMaterialInfo(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<MdmMaterialInfo> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmMaterialInfo::getFactoryCode, request.getFactoryCode());
+            queryWrapper.eq(MdmMaterialInfo::getStatus, "1");
+            
+            List<MdmMaterialInfo> materialInfoList = mdmMaterialInfoMapper.selectList(queryWrapper);
+            context.setMaterialInfoList(materialInfoList != null ? materialInfoList : new ArrayList<>());
+            log.info("加载物料信息完成，共{}条", context.getMaterialInfoList().size());
+        } catch (Exception e) {
+            log.error("加载物料信息失败", e);
+            context.setMaterialInfoList(new ArrayList<>());
+        }
+    }
+
+    /**
+     * 加载机台在线信息
+     */
+    private void loadMachineOnlineInfo(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<MdmLhMachineOnlineInfo> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmLhMachineOnlineInfo::getFactoryCode, request.getFactoryCode());
+            
+            List<MdmLhMachineOnlineInfo> machineOnlineInfoList = mdmLhMachineOnlineInfoMapper.selectList(queryWrapper);
+            context.setMachineOnlineInfoList(machineOnlineInfoList != null ? machineOnlineInfoList : new ArrayList<>());
+            log.info("加载机台在线信息完成，共{}条", context.getMachineOnlineInfoList().size());
+        } catch (Exception e) {
+            log.error("加载机台在线信息失败", e);
+            context.setMachineOnlineInfoList(new ArrayList<>());
+        }
+    }
+
+    /**
+     * 加载指定机台
+     */
+    private void loadSpecifyMachine(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<LhSpecifyMachine> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(LhSpecifyMachine::getFactoryCode, request.getFactoryCode());
+            queryWrapper.eq(LhSpecifyMachine::getStatus, "1");
+            
+            List<LhSpecifyMachine> specifyMachineList = lhSpecifyMachineMapper.selectList(queryWrapper);
+            context.setSpecifyMachineList(specifyMachineList != null ? specifyMachineList : new ArrayList<>());
+            log.info("加载指定机台完成，共{}条", context.getSpecifyMachineList().size());
+        } catch (Exception e) {
+            log.error("加载指定机台失败", e);
+            context.setSpecifyMachineList(new ArrayList<>());
+        }
+    }
+
+    /**
+     * 加载修模具信息
+     */
+    private void loadRepairCapsule(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<MdmLhRepairCapsule> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmLhRepairCapsule::getFactoryCode, request.getFactoryCode());
+            queryWrapper.eq(MdmLhRepairCapsule::getRepairStatus, "维修中");
+            
+            List<MdmLhRepairCapsule> repairCapsuleList = mdmLhRepairCapsuleMapper.selectList(queryWrapper);
+            context.setRepairCapsuleList(repairCapsuleList != null ? repairCapsuleList : new ArrayList<>());
+            log.info("加载修模具信息完成，共{}条", context.getRepairCapsuleList().size());
+        } catch (Exception e) {
+            log.error("加载修模具信息失败", e);
+            context.setRepairCapsuleList(new ArrayList<>());
+        }
+    }
+
+    /**
+     * 加载维保计划
+     */
+    private void loadMaintenancePlan(ScheduleContext context, ScheduleRequestDTO request) {
+        try {
+            LambdaQueryWrapper<MdmDevMaintenancePlan> queryWrapper = new LambdaQueryWrapper<>();
+            queryWrapper.eq(MdmDevMaintenancePlan::getFactoryCode, request.getFactoryCode());
+            queryWrapper.in(MdmDevMaintenancePlan::getPlanStatus, "待执行", "执行中");
+            
+            List<MdmDevMaintenancePlan> maintenancePlanList = mdmDevMaintenancePlanMapper.selectList(queryWrapper);
+            context.setMaintenancePlanList(maintenancePlanList != null ? maintenancePlanList : new ArrayList<>());
+            log.info("加载维保计划完成，共{}条", context.getMaintenancePlanList().size());
+        } catch (Exception e) {
+            log.error("加载维保计划失败", e);
+            context.setMaintenancePlanList(new ArrayList<>());
+        }
     }
 }

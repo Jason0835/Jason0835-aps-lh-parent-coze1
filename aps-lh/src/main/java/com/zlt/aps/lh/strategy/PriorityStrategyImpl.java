@@ -36,11 +36,12 @@ public class PriorityStrategyImpl implements IPriorityStrategy {
             return Collections.emptyList();
         }
         
+        final PriorityStrategyImpl strategy = this;
         final ScheduleContext ctx = context;
         skuList.sort(new Comparator<SkuScheduleInfo>() {
             @Override
             public int compare(SkuScheduleInfo s1, SkuScheduleInfo s2) {
-                return compare(ctx, s1, s2);
+                return strategy.compare(ctx, s1, s2);
             }
         });
         

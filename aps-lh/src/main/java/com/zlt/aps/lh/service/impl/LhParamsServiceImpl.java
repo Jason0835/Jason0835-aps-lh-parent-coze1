@@ -160,7 +160,6 @@ public class LhParamsServiceImpl implements LhParamsService {
         Map<String, String> result = new HashMap<>();
         try {
             LambdaQueryWrapper<LhParams> queryWrapper = new LambdaQueryWrapper<>();
-            queryWrapper.eq(LhParams::getEnabled, "1");
             List<LhParams> paramsList = lhParamsMapper.selectList(queryWrapper);
             
             if (!CollectionUtils.isEmpty(paramsList)) {

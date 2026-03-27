@@ -42,19 +42,19 @@ public class ScheduleContext implements Serializable {
     private List<FactoryMonthPlanProductionFinalResult> monthPlanList;
 
     /** 工作日历列表 */
-    private List<WorkCalendar> workCalendarList;
+    private List<MdmWorkCalendar> workCalendarList;
 
     /** SKU日硫化产能列表 */
-    private List<SkuLhCapacity> skuCapacityList;
+    private List<MdmSkuLhCapacity> skuCapacityList;
 
     /** 硫化参数配置 */
     private LhParams lhParams;
 
     /** 设备计划停机列表 */
-    private List<DevicePlanShut> devicePlanShutList;
+    private List<MdmDevicePlanShut> devicePlanShutList;
 
     /** SKU与模具关系列表 */
-    private List<SkuMouldRel> skuMouldRelList;
+    private List<MdmSkuMouldRel> skuMouldRelList;
 
     /** 硫化机台信息列表 */
     private List<LhMachineInfo> machineInfoList;
@@ -63,25 +63,25 @@ public class ScheduleContext implements Serializable {
     private List<LhCleaningPlan> cleaningPlanList;
 
     /** 月底计划余量列表 */
-    private List<MonthSurplus> monthSurplusList;
+    private List<MdmMonthSurplus> monthSurplusList;
 
     /** 硫化排程各班次完成量列表 */
     private List<LhShiftFinishQty> shiftFinishQtyList;
 
     /** 物料信息列表 */
-    private List<MaterialInfo> materialInfoList;
+    private List<MdmMaterialInfo> materialInfoList;
 
     /** MES硫化在机信息列表 */
-    private List<LhMachineOnlineInfo> machineOnlineInfoList;
+    private List<MdmLhMachineOnlineInfo> machineOnlineInfoList;
 
     /** 硫化定点机台信息列表 */
     private List<LhSpecifyMachine> specifyMachineList;
 
     /** 硫化机胶囊已使用次数列表 */
-    private List<LhRepairCapsule> repairCapsuleList;
+    private List<MdmLhRepairCapsule> repairCapsuleList;
 
     /** 设备保养(精度)计划列表 */
-    private List<DevMaintenancePlan> maintenancePlanList;
+    private List<MdmDevMaintenancePlan> maintenancePlanList;
 
     // ==================== 中间计算结果 ====================
 
@@ -98,7 +98,7 @@ public class ScheduleContext implements Serializable {
     private Map<String, List<LhMachineInfo>> availableMachineCache;
 
     /** 可用模具缓存 - key: skuCode, value: 可用模具列表 */
-    private Map<String, List<SkuMouldRel>> availableMouldCache;
+    private Map<String, List<MdmSkuMouldRel>> availableMouldCache;
 
     // ==================== 排程结果 ====================
 

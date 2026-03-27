@@ -67,7 +67,7 @@ public class NewScheduleStrategy implements IScheduleStrategy {
                 
                 // 4. 选择最优机台
                 LhMachineInfo bestMachine = strategyHelper.selectBestMachine(context, skuInfo, candidateMachines);
-                skuInfo.setMatchedMachineCode(bestMachine.getLhMachineCode());
+                skuInfo.setMatchedMachineCode(bestMachine.getMachineCode());
                 
                 // 5. 计算开产时间
                 strategyHelper.calculateProductionStartTime(context, skuInfo, bestMachine);
