@@ -5,12 +5,11 @@ import com.zlt.aps.lh.api.domain.entity.LhMouldChangePlan;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 模具交替计划Mapper接口
+ * 模具更换计划Mapper接口
  *
- * @author zlt
+ * @author 自动生成
  * @date 2026-03-23
  */
 @Mapper
 public interface LhMouldChangePlanMapper extends BaseMapper<LhMouldChangePlan> {
-
 }

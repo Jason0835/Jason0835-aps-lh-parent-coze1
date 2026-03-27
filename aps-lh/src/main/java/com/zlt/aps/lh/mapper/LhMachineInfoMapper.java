@@ -7,10 +7,9 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 硫化机台信息Mapper接口
  *
- * @author zlt
+ * @author 自动生成
  * @date 2026-03-23
  */
 @Mapper
 public interface LhMachineInfoMapper extends BaseMapper<LhMachineInfo> {
-
 }

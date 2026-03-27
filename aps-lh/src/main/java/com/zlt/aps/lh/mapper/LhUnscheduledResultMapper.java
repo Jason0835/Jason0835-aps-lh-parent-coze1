@@ -5,12 +5,11 @@ import com.zlt.aps.lh.api.domain.entity.LhUnscheduledResult;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 硫化未排结果Mapper接口
+ * 未排程结果Mapper接口
  *
- * @author zlt
+ * @author 自动生成
  * @date 2026-03-23
  */
 @Mapper
 public interface LhUnscheduledResultMapper extends BaseMapper<LhUnscheduledResult> {
-
 }
