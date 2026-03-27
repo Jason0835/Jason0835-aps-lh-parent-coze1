@@ -1,0 +1,10 @@
+[project]
+requires = ["java-11", "maven"]
+
+[dev]
+build = ["mvn", "clean", "install", "-DskipTests"]
+run = ["java", "-jar", "aps-lh/target/aps-lh-1.0.0-SNAPSHOT.jar", "--server.port=5000"]
+
+[deploy]
+build = ["mvn", "clean", "package", "-DskipTests"]
+run = ["java", "-jar", "aps-lh/target/aps-lh-1.0.0-SNAPSHOT.jar", "--server.port=5000"]
